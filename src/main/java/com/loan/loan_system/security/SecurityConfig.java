@@ -43,6 +43,12 @@ public class SecurityConfig {
         .authorizeHttpRequests(auth -> auth.requestMatchers(org.springframework.http.HttpMethod.OPTIONS, "/**").permitAll()
             .requestMatchers("/api/auth/**", "/api/v1/auth/**", "/auth/**").permitAll()
             .requestMatchers("/error").permitAll()
+            .requestMatchers(
+                "/v3/api-docs",
+                "/v3/api-docs/**",
+                "/swagger-ui.html",
+                "/swagger-ui/**",
+                "/webjars/swagger-ui/**").permitAll()
             // Decisions are finance/admin only; submitting a proposal is any authenticated user.
             .requestMatchers(HttpMethod.PATCH, "/api/approvals/*/approve", "/api/approvals/*/reject")
                 .hasAnyAuthority("admin", "finance")
