@@ -10,4 +10,7 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 public class DecisionRequest {
   private String note;
+
+  /** Base64 PNG signature; required when approving an INVOICE proposal. */
+  private String signature;
 }

@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 import org.springframework.http.HttpStatus;
@@ -28,6 +29,8 @@ import tools.jackson.databind.ObjectMapper;
 @Service
 @RequiredArgsConstructor
 public class AuditService {
+
+  private static final Set<String> HIDDEN_AUDIT_COLUMNS = Set.of("signature_data");
 
   private final AuditLogRepository auditLogRepository;
   private final ObjectMapper objectMapper;
@@ -85,6 +88,9 @@ public class AuditService {
     }
     Map<String, Object> normalized = new LinkedHashMap<>();
     for (Map.Entry<String, Object> entry : rows.get(0).entrySet()) {
+      if (HIDDEN_AUDIT_COLUMNS.contains(entry.getKey())) {
+        continue;
+      }
       Object value = entry.getValue();
       if (value instanceof Timestamp timestamp) {
         normalized.put(entry.getKey(), timestamp.toInstant().toString());

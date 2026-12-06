@@ -37,6 +37,9 @@ import com.loan.loan_system.security.ActorContext;
 @ExtendWith(MockitoExtension.class)
 class ApprovalServiceTest {
 
+  private static final String PNG_1PX =
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
+
   @Mock private ApprovalRequestRepository approvalRequestRepository;
   @Mock private BusinessNumberService businessNumberService;
   @Mock private ActorContext actorContext;
@@ -121,6 +124,38 @@ class ApprovalServiceTest {
 
     assertEquals(ApprovalStatus.APPROVED, response.getStatus());
     assertTrue(response.isSelfApprovalOverride());
+    verify(eventPublisher).publishEvent(any(ApprovalApprovedEvent.class));
+  }
+
+  @Test
+  void invoiceApprovalRequiresSignature() {
+    when(actorContext.current()).thenReturn(finance);
+    ApprovalRequest proposal = pendingProposal(UUID.randomUUID(), "staff");
+    proposal.setEntityType(BusinessNumberType.INVOICE);
+    proposal.setOperation(ApprovalOperation.UPDATE);
+    when(approvalRequestRepository.findById(proposal.getId())).thenReturn(Optional.of(proposal));
+
+    ResponseStatusException error = assertThrows(ResponseStatusException.class,
+        () -> approvalService.approve(proposal.getId(), "OK", null));
+
+    assertEquals(HttpStatus.BAD_REQUEST, error.getStatusCode());
+    verify(approvalRequestRepository, never()).saveAndFlush(any());
+    verify(eventPublisher, never()).publishEvent(any());
+  }
+
+  @Test
+  void invoiceApprovalAcceptsValidPngSignature() {
+    when(actorContext.current()).thenReturn(finance);
+    ApprovalRequest proposal = pendingProposal(UUID.randomUUID(), "staff");
+    proposal.setEntityType(BusinessNumberType.INVOICE);
+    proposal.setOperation(ApprovalOperation.UPDATE);
+    when(approvalRequestRepository.findById(proposal.getId())).thenReturn(Optional.of(proposal));
+    when(approvalRequestRepository.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+    ApprovalRequestResponse response = approvalService.approve(
+        proposal.getId(), "OK", "data:image/png;base64," + PNG_1PX);
+
+    assertEquals(ApprovalStatus.APPROVED, response.getStatus());
     verify(eventPublisher).publishEvent(any(ApprovalApprovedEvent.class));
   }
 

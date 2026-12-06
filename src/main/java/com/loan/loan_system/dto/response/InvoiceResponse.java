@@ -28,6 +28,10 @@ public class InvoiceResponse {
   private Instant dueDate;
   private Instant paidAt;
   private InvoiceStatus status;
+  private UUID signedById;
+  private String signedByEmail;
+  private Instant signedAt;
+  private boolean signed;
   private Instant createdAt;
   private Instant updatedAt;
 }

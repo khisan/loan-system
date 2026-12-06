@@ -27,6 +27,7 @@ import com.loan.loan_system.event.ApprovalSubmittedEvent;
 import com.loan.loan_system.repository.ApprovalRequestRepository;
 import com.loan.loan_system.security.Actor;
 import com.loan.loan_system.security.ActorContext;
+import com.loan.loan_system.util.SignatureUtils;
 
 import lombok.RequiredArgsConstructor;
 
@@ -119,6 +120,11 @@ public class ApprovalService {
 
   @Transactional
   public ApprovalRequestResponse approve(UUID id, String note) {
+    return approve(id, note, null);
+  }
+
+  @Transactional
+  public ApprovalRequestResponse approve(UUID id, String note, String signature) {
     Actor actor = actorContext.current();
     requireDecisionRole(actor);
 
@@ -137,6 +143,8 @@ public class ApprovalService {
       }
     }
 
+    String normalizedSignature = requireInvoiceSignature(proposal, signature);
+
     proposal.setStatus(ApprovalStatus.APPROVED);
     proposal.setDecidedById(actor.userId());
     proposal.setDecidedByEmail(actor.email());
@@ -146,7 +154,7 @@ public class ApprovalService {
     ApprovalRequest saved = approvalRequestRepository.saveAndFlush(proposal);
 
     // The listener applies the staged payload in this same transaction.
-    eventPublisher.publishEvent(new ApprovalApprovedEvent(saved, actor));
+    eventPublisher.publishEvent(new ApprovalApprovedEvent(saved, actor, normalizedSignature));
 
     auditService.record(
         saved.getEntityType(),
@@ -256,6 +264,18 @@ public class ApprovalService {
   private ApprovalRequest findById(UUID id) {
     return approvalRequestRepository.findById(id).orElseThrow(() ->
         new ResponseStatusException(HttpStatus.NOT_FOUND, "Approval request not found with ID: " + id));
+  }
+
+  private String requireInvoiceSignature(ApprovalRequest proposal, String signature) {
+    boolean invoiceNeedsSignature = proposal.getEntityType() == BusinessNumberType.INVOICE
+        && proposal.getOperation() != ApprovalOperation.DELETE;
+    if (!invoiceNeedsSignature) {
+      return null;
+    }
+    if (!SignatureUtils.hasText(signature)) {
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Tanda tangan wajib diisi saat approve invoice");
+    }
+    return SignatureUtils.normalizeAndValidate(signature);
   }
 
   private void requirePending(ApprovalRequest proposal) {

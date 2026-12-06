@@ -4,7 +4,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -19,6 +22,7 @@ import com.loan.loan_system.dto.request.ChangeRequest;
 import com.loan.loan_system.dto.request.InvoiceRequest;
 import com.loan.loan_system.dto.response.ApiResponse;
 import com.loan.loan_system.dto.response.ApprovalRequestResponse;
+import com.loan.loan_system.dto.response.InvoicePdf;
 import com.loan.loan_system.dto.response.InvoiceResponse;
 import com.loan.loan_system.enums.ApprovalOperation;
 import com.loan.loan_system.enums.BusinessNumberType;
@@ -54,6 +58,16 @@ public class InvoiceController {
   public ResponseEntity<ApiResponse<InvoiceResponse>> getInvoiceById(@PathVariable UUID id) {
     return ResponseEntity.ok(ApiResponse.success(
         "Invoice retrieved successfully", invoiceService.getInvoiceById(id)));
+  }
+
+  @GetMapping("/{id}/pdf")
+  public ResponseEntity<byte[]> downloadPdf(@PathVariable UUID id) {
+    InvoicePdf pdf = invoiceService.getInvoicePdf(id);
+    return ResponseEntity.ok()
+        .header(HttpHeaders.CONTENT_DISPOSITION,
+            ContentDisposition.attachment().filename(pdf.filename()).build().toString())
+        .contentType(MediaType.APPLICATION_PDF)
+        .body(pdf.content());
   }
 
   @PostMapping

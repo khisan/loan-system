@@ -23,6 +23,7 @@ import com.loan.loan_system.enums.LoanStatus;
 import com.loan.loan_system.event.ApprovalApprovedEvent;
 import com.loan.loan_system.security.Actor;
 
+import jakarta.persistence.EntityManager;
 import lombok.RequiredArgsConstructor;
 import tools.jackson.databind.ObjectMapper;
 
@@ -42,12 +43,14 @@ public class ApprovalApplyListener {
   private final GuarantorService guarantorService;
   private final InvoiceService invoiceService;
   private final DisbursementService disbursementService;
+  private final EntityManager entityManager;
 
   @EventListener
   public void on(ApprovalApprovedEvent event) {
     ApprovalRequest request = event.request();
     Actor actor = event.actor();
     BusinessNumberType type = request.getEntityType();
+    String signature = event.signature();
 
     Map<String, Object> after = Map.of();
     String description;
@@ -56,6 +59,8 @@ public class ApprovalApplyListener {
       case CREATE -> {
         UUID createdId = applyCreate(type, request, actor);
         request.setEntityId(createdId);
+        // applyCreate uses repository.save; flush once before raw-JDBC audit snapshot.
+        entityManager.flush();
         after = auditService.snapshot(type, createdId);
         description = "Proposal CREATE diterapkan";
       }
@@ -75,6 +80,13 @@ public class ApprovalApplyListener {
       }
       default -> throw new ResponseStatusException(
           HttpStatus.BAD_REQUEST, "Operasi approval tidak dikenal");
+    }
+
+    if (type == BusinessNumberType.INVOICE
+        && request.getOperation() != ApprovalOperation.DELETE
+        && signature != null
+        && !signature.isBlank()) {
+      invoiceService.applySignature(request.getEntityId(), signature, actor);
     }
 
     auditService.record(

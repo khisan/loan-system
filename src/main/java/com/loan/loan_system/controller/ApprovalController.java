@@ -47,7 +47,10 @@ public class ApprovalController {
       @PathVariable UUID id, @RequestBody(required = false) DecisionRequest decision) {
     return ResponseEntity.ok(ApiResponse.success(
         "Proposal disetujui dan diterapkan",
-        approvalService.approve(id, decision == null ? null : decision.getNote())));
+        approvalService.approve(
+            id,
+            decision == null ? null : decision.getNote(),
+            decision == null ? null : decision.getSignature())));
   }
 
   @PatchMapping("/{id}/reject")

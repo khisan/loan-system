@@ -16,10 +16,14 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+
+import jakarta.persistence.EntityManager;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import com.loan.loan_system.dto.request.CustomerRequest;
+import com.loan.loan_system.dto.request.InvoiceRequest;
 import com.loan.loan_system.dto.response.CustomerResponse;
+import com.loan.loan_system.dto.response.InvoiceResponse;
 import com.loan.loan_system.entity.ApprovalRequest;
 import com.loan.loan_system.enums.ApprovalOperation;
 import com.loan.loan_system.enums.ApprovalStatus;
@@ -41,8 +45,34 @@ class ApprovalApplyListenerTest {
   @Mock private GuarantorService guarantorService;
   @Mock private InvoiceService invoiceService;
   @Mock private DisbursementService disbursementService;
+  @Mock private EntityManager entityManager;
 
   @InjectMocks private ApprovalApplyListener listener;
+
+  @Test
+  void invoiceApprovalAttachesSignature() {
+    Actor actor = new Actor(UUID.randomUUID(), "finance@loan.com", "finance");
+    UUID createdId = UUID.randomUUID();
+    String signature = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
+    ApprovalRequest request = ApprovalRequest.builder()
+        .id(UUID.randomUUID())
+        .entityType(BusinessNumberType.INVOICE)
+        .operation(ApprovalOperation.CREATE)
+        .businessNumber("INV-2026-0001")
+        .payloadJson("{}")
+        .status(ApprovalStatus.APPROVED)
+        .build();
+
+    when(auditService.toMap(request.getPayloadJson())).thenReturn(Map.of());
+    when(objectMapper.convertValue(any(Map.class), eq(InvoiceRequest.class))).thenReturn(new InvoiceRequest());
+    when(invoiceService.applyCreate(any(InvoiceRequest.class), eq("INV-2026-0001"), eq(actor)))
+        .thenReturn(InvoiceResponse.builder().id(createdId).build());
+    when(auditService.snapshot(BusinessNumberType.INVOICE, createdId)).thenReturn(Map.of());
+
+    listener.on(new ApprovalApprovedEvent(request, actor, signature));
+
+    verify(invoiceService).applySignature(createdId, signature, actor);
+  }
 
   @Test
   void approvedCreateUsesReservedNumberAndRecordsAudit() {

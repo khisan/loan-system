@@ -66,6 +66,20 @@ public class Invoice {
     @Column(name = "approved_by")
     private UUID approvedById;
 
+    /** Base64-encoded PNG signature captured when this invoice is approved. */
+    @Column(name = "signature_data", columnDefinition = "TEXT")
+    @ToString.Exclude
+    private String signatureData;
+
+    @Column(name = "signed_by")
+    private UUID signedById;
+
+    @Column(name = "signed_by_email", length = 255)
+    private String signedByEmail;
+
+    @Column(name = "signed_at")
+    private Instant signedAt;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
