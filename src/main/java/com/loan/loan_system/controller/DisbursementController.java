@@ -22,7 +22,9 @@ import com.loan.loan_system.dto.response.ApprovalRequestResponse;
 import com.loan.loan_system.dto.response.DisbursementResponse;
 import com.loan.loan_system.enums.ApprovalOperation;
 import com.loan.loan_system.enums.BusinessNumberType;
+import com.loan.loan_system.security.ActorContext;
 import com.loan.loan_system.service.ApprovalService;
+import com.loan.loan_system.service.BusinessNumberService;
 import com.loan.loan_system.service.DisbursementService;
 
 import jakarta.validation.Valid;
@@ -35,6 +37,8 @@ import tools.jackson.databind.ObjectMapper;
 public class DisbursementController {
   private final DisbursementService disbursementService;
   private final ApprovalService approvalService;
+  private final ActorContext actorContext;
+  private final BusinessNumberService businessNumberService;
   private final ObjectMapper objectMapper;
 
   @GetMapping
@@ -58,32 +62,52 @@ public class DisbursementController {
   }
 
   @PostMapping
-  public ResponseEntity<ApiResponse<ApprovalRequestResponse>> createDisbursement(
+  public ResponseEntity<ApiResponse<?>> createDisbursement(
       @Valid @RequestBody DisbursementRequest request) {
+    if (isAdminOrFinance()) {
+      String number = businessNumberService.next(BusinessNumberType.DISBURSEMENT, java.time.Instant.now());
+      return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(
+          "Disbursement created successfully",
+          disbursementService.applyCreate(request, number, actorContext.current())));
+    }
     return proposalResponse(approvalService.submit(new ChangeRequest(
         BusinessNumberType.DISBURSEMENT, ApprovalOperation.CREATE, null,
         payload(request), null, "Pengajuan pencairan baru")));
   }
 
   @PutMapping("/{id}")
-  public ResponseEntity<ApiResponse<ApprovalRequestResponse>> updateDisbursement(
+  public ResponseEntity<ApiResponse<?>> updateDisbursement(
       @PathVariable UUID id, @Valid @RequestBody DisbursementRequest request) {
+    if (isAdmin()) {
+      return ResponseEntity.<ApiResponse<?>>ok(ApiResponse.success(
+          "Disbursement updated successfully",
+          disbursementService.applyUpdate(id, request, actorContext.current())));
+    }
     return proposalResponse(approvalService.submit(new ChangeRequest(
         BusinessNumberType.DISBURSEMENT, ApprovalOperation.UPDATE, id,
         payload(request), null, "Pengajuan perubahan pencairan")));
   }
 
   @DeleteMapping("/{id}")
-  public ResponseEntity<ApiResponse<ApprovalRequestResponse>> deleteDisbursement(@PathVariable UUID id) {
+  public ResponseEntity<ApiResponse<?>> deleteDisbursement(@PathVariable UUID id) {
     return proposalResponse(approvalService.submit(new ChangeRequest(
         BusinessNumberType.DISBURSEMENT, ApprovalOperation.DELETE, id,
         Map.of(), null, "Pengajuan hapus pencairan")));
   }
 
-  private ResponseEntity<ApiResponse<ApprovalRequestResponse>> proposalResponse(
+  private ResponseEntity<ApiResponse<?>> proposalResponse(
       ApprovalRequestResponse proposal) {
-    return ResponseEntity.status(HttpStatus.ACCEPTED).body(ApiResponse.success(
+    return ResponseEntity.<ApiResponse<?>>status(HttpStatus.ACCEPTED).body(ApiResponse.success(
         "Proposal dikirim. Menunggu persetujuan finance/admin.", proposal));
+  }
+
+  private boolean isAdmin() {
+    return "admin".equalsIgnoreCase(actorContext.current().role());
+  }
+
+  private boolean isAdminOrFinance() {
+    String role = actorContext.current().role();
+    return "admin".equalsIgnoreCase(role) || "finance".equalsIgnoreCase(role);
   }
 
   @SuppressWarnings("unchecked")

@@ -22,6 +22,7 @@ import com.loan.loan_system.dto.response.ApprovalRequestResponse;
 import com.loan.loan_system.dto.response.CollateralResponse;
 import com.loan.loan_system.enums.ApprovalOperation;
 import com.loan.loan_system.enums.BusinessNumberType;
+import com.loan.loan_system.security.ActorContext;
 import com.loan.loan_system.service.ApprovalService;
 import com.loan.loan_system.service.CollateralService;
 
@@ -35,6 +36,7 @@ import tools.jackson.databind.ObjectMapper;
 public class CollateralController {
   private final CollateralService collateralService;
   private final ApprovalService approvalService;
+  private final ActorContext actorContext;
   private final ObjectMapper objectMapper;
 
   @GetMapping
@@ -58,7 +60,7 @@ public class CollateralController {
   }
 
   @PostMapping
-  public ResponseEntity<ApiResponse<ApprovalRequestResponse>> createCollateral(
+  public ResponseEntity<ApiResponse<?>> createCollateral(
       @Valid @RequestBody CollateralRequest request) {
     return proposalResponse(approvalService.submit(new ChangeRequest(
         BusinessNumberType.COLLATERAL, ApprovalOperation.CREATE, null,
@@ -66,24 +68,33 @@ public class CollateralController {
   }
 
   @PutMapping("/{id}")
-  public ResponseEntity<ApiResponse<ApprovalRequestResponse>> updateCollateral(
+  public ResponseEntity<ApiResponse<?>> updateCollateral(
       @PathVariable UUID id, @Valid @RequestBody CollateralRequest request) {
+    if (isAdmin()) {
+      return ResponseEntity.<ApiResponse<?>>ok(ApiResponse.success(
+          "Collateral updated successfully",
+          collateralService.applyUpdate(id, request, actorContext.current())));
+    }
     return proposalResponse(approvalService.submit(new ChangeRequest(
         BusinessNumberType.COLLATERAL, ApprovalOperation.UPDATE, id,
         payload(request), null, "Pengajuan perubahan agunan")));
   }
 
   @DeleteMapping("/{id}")
-  public ResponseEntity<ApiResponse<ApprovalRequestResponse>> deleteCollateral(@PathVariable UUID id) {
+  public ResponseEntity<ApiResponse<?>> deleteCollateral(@PathVariable UUID id) {
     return proposalResponse(approvalService.submit(new ChangeRequest(
         BusinessNumberType.COLLATERAL, ApprovalOperation.DELETE, id,
         Map.of(), null, "Pengajuan hapus agunan")));
   }
 
-  private ResponseEntity<ApiResponse<ApprovalRequestResponse>> proposalResponse(
+  private ResponseEntity<ApiResponse<?>> proposalResponse(
       ApprovalRequestResponse proposal) {
-    return ResponseEntity.status(HttpStatus.ACCEPTED).body(ApiResponse.success(
+    return ResponseEntity.<ApiResponse<?>>status(HttpStatus.ACCEPTED).body(ApiResponse.success(
         "Proposal dikirim. Menunggu persetujuan finance/admin.", proposal));
+  }
+
+  private boolean isAdmin() {
+    return "admin".equalsIgnoreCase(actorContext.current().role());
   }
 
   @SuppressWarnings("unchecked")

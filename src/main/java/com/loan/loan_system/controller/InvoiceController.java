@@ -26,6 +26,7 @@ import com.loan.loan_system.dto.response.InvoicePdf;
 import com.loan.loan_system.dto.response.InvoiceResponse;
 import com.loan.loan_system.enums.ApprovalOperation;
 import com.loan.loan_system.enums.BusinessNumberType;
+import com.loan.loan_system.security.ActorContext;
 import com.loan.loan_system.service.ApprovalService;
 import com.loan.loan_system.service.InvoiceService;
 
@@ -39,6 +40,7 @@ import tools.jackson.databind.ObjectMapper;
 public class InvoiceController {
   private final InvoiceService invoiceService;
   private final ApprovalService approvalService;
+  private final ActorContext actorContext;
   private final ObjectMapper objectMapper;
 
   @GetMapping
@@ -71,7 +73,7 @@ public class InvoiceController {
   }
 
   @PostMapping
-  public ResponseEntity<ApiResponse<ApprovalRequestResponse>> createInvoice(
+  public ResponseEntity<ApiResponse<?>> createInvoice(
       @Valid @RequestBody InvoiceRequest request) {
     return proposalResponse(approvalService.submit(new ChangeRequest(
         BusinessNumberType.INVOICE, ApprovalOperation.CREATE, null,
@@ -79,24 +81,33 @@ public class InvoiceController {
   }
 
   @PutMapping("/{id}")
-  public ResponseEntity<ApiResponse<ApprovalRequestResponse>> updateInvoice(
+  public ResponseEntity<ApiResponse<?>> updateInvoice(
       @PathVariable UUID id, @Valid @RequestBody InvoiceRequest request) {
+    if (isAdmin()) {
+      return ResponseEntity.<ApiResponse<?>>ok(ApiResponse.success(
+          "Invoice updated successfully",
+          invoiceService.applyUpdate(id, request, actorContext.current())));
+    }
     return proposalResponse(approvalService.submit(new ChangeRequest(
         BusinessNumberType.INVOICE, ApprovalOperation.UPDATE, id,
         payload(request), null, "Pengajuan perubahan faktur")));
   }
 
   @DeleteMapping("/{id}")
-  public ResponseEntity<ApiResponse<ApprovalRequestResponse>> deleteInvoice(@PathVariable UUID id) {
+  public ResponseEntity<ApiResponse<?>> deleteInvoice(@PathVariable UUID id) {
     return proposalResponse(approvalService.submit(new ChangeRequest(
         BusinessNumberType.INVOICE, ApprovalOperation.DELETE, id,
         Map.of(), null, "Pengajuan hapus faktur")));
   }
 
-  private ResponseEntity<ApiResponse<ApprovalRequestResponse>> proposalResponse(
+  private ResponseEntity<ApiResponse<?>> proposalResponse(
       ApprovalRequestResponse proposal) {
-    return ResponseEntity.status(HttpStatus.ACCEPTED).body(ApiResponse.success(
+    return ResponseEntity.<ApiResponse<?>>status(HttpStatus.ACCEPTED).body(ApiResponse.success(
         "Proposal dikirim. Menunggu persetujuan finance/admin.", proposal));
+  }
+
+  private boolean isAdmin() {
+    return "admin".equalsIgnoreCase(actorContext.current().role());
   }
 
   @SuppressWarnings("unchecked")

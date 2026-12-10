@@ -18,12 +18,14 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.loan.loan_system.dto.request.ChangeRequest;
 import com.loan.loan_system.dto.request.LoanRequest;
+import com.loan.loan_system.dto.request.LoanStatusUpdateRequest;
 import com.loan.loan_system.dto.response.ApiResponse;
 import com.loan.loan_system.dto.response.ApprovalRequestResponse;
 import com.loan.loan_system.dto.response.LoanResponse;
 import com.loan.loan_system.enums.ApprovalOperation;
 import com.loan.loan_system.enums.BusinessNumberType;
 import com.loan.loan_system.enums.LoanStatus;
+import com.loan.loan_system.security.ActorContext;
 import com.loan.loan_system.service.ApprovalService;
 import com.loan.loan_system.service.LoanService;
 
@@ -37,6 +39,7 @@ import tools.jackson.databind.ObjectMapper;
 public class LoanController {
   private final LoanService loanService;
   private final ApprovalService approvalService;
+  private final ActorContext actorContext;
   private final ObjectMapper objectMapper;
 
   @GetMapping
@@ -59,7 +62,7 @@ public class LoanController {
   }
 
   @PostMapping
-  public ResponseEntity<ApiResponse<ApprovalRequestResponse>> createLoan(
+  public ResponseEntity<ApiResponse<?>> createLoan(
       @Valid @RequestBody LoanRequest request) {
     return proposalResponse(approvalService.submit(new ChangeRequest(
         BusinessNumberType.LOAN, ApprovalOperation.CREATE, null,
@@ -67,46 +70,69 @@ public class LoanController {
   }
 
   @PutMapping("/{id}")
-  public ResponseEntity<ApiResponse<ApprovalRequestResponse>> updateLoan(
+  public ResponseEntity<ApiResponse<?>> updateLoan(
       @PathVariable UUID id, @Valid @RequestBody LoanRequest request) {
+    if (isAdmin()) {
+      return ResponseEntity.<ApiResponse<?>>ok(ApiResponse.success(
+          "Loan updated successfully",
+          loanService.adminUpdate(id, request, actorContext.current())));
+    }
     return proposalResponse(approvalService.submit(new ChangeRequest(
         BusinessNumberType.LOAN, ApprovalOperation.UPDATE, id,
         payload(request), null, "Pengajuan perubahan pinjaman")));
   }
 
   @PatchMapping("/{id}/approve")
-  public ResponseEntity<ApiResponse<ApprovalRequestResponse>> approveLoan(@PathVariable UUID id) {
+  public ResponseEntity<ApiResponse<?>> approveLoan(@PathVariable UUID id) {
     return statusProposal(id, LoanStatus.APPROVED, "Pengajuan persetujuan pinjaman");
   }
 
   @PatchMapping("/{id}/reject")
-  public ResponseEntity<ApiResponse<ApprovalRequestResponse>> rejectLoan(@PathVariable UUID id) {
+  public ResponseEntity<ApiResponse<?>> rejectLoan(@PathVariable UUID id) {
     return statusProposal(id, LoanStatus.REJECTED, "Pengajuan penolakan pinjaman");
   }
 
   @PatchMapping("/{id}/disburse")
-  public ResponseEntity<ApiResponse<ApprovalRequestResponse>> disburseLoan(@PathVariable UUID id) {
+  public ResponseEntity<ApiResponse<?>> disburseLoan(@PathVariable UUID id) {
     return statusProposal(id, LoanStatus.DISBURSED, "Pengajuan pencairan pinjaman");
   }
 
+  @PatchMapping("/{id}/settle")
+  public ResponseEntity<ApiResponse<?>> settleLoan(@PathVariable UUID id) {
+    return statusProposal(id, LoanStatus.PAID, "Pengajuan pelunasan pinjaman");
+  }
+
+  /** Admin-only: direct status override (no approval proposal). */
+  @PatchMapping("/{id}/status")
+  public ResponseEntity<ApiResponse<LoanResponse>> adminUpdateLoanStatus(
+      @PathVariable UUID id, @Valid @RequestBody LoanStatusUpdateRequest request) {
+    return ResponseEntity.ok(ApiResponse.success(
+        "Loan status updated successfully",
+        loanService.adminUpdateStatus(id, request.getStatus(), actorContext.current())));
+  }
+
   @DeleteMapping("/{id}")
-  public ResponseEntity<ApiResponse<ApprovalRequestResponse>> deleteLoan(@PathVariable UUID id) {
+  public ResponseEntity<ApiResponse<?>> deleteLoan(@PathVariable UUID id) {
     return proposalResponse(approvalService.submit(new ChangeRequest(
         BusinessNumberType.LOAN, ApprovalOperation.DELETE, id,
         Map.of(), null, "Pengajuan hapus pinjaman")));
   }
 
-  private ResponseEntity<ApiResponse<ApprovalRequestResponse>> statusProposal(
+  private ResponseEntity<ApiResponse<?>> statusProposal(
       UUID id, LoanStatus target, String reason) {
     return proposalResponse(approvalService.submit(new ChangeRequest(
         BusinessNumberType.LOAN, ApprovalOperation.STATUS_CHANGE, id,
         Map.of(), target.name(), reason)));
   }
 
-  private ResponseEntity<ApiResponse<ApprovalRequestResponse>> proposalResponse(
+  private ResponseEntity<ApiResponse<?>> proposalResponse(
       ApprovalRequestResponse proposal) {
-    return ResponseEntity.status(HttpStatus.ACCEPTED).body(ApiResponse.success(
+    return ResponseEntity.<ApiResponse<?>>status(HttpStatus.ACCEPTED).body(ApiResponse.success(
         "Proposal dikirim. Menunggu persetujuan finance/admin.", proposal));
+  }
+
+  private boolean isAdmin() {
+    return "admin".equalsIgnoreCase(actorContext.current().role());
   }
 
   @SuppressWarnings("unchecked")

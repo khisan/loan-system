@@ -42,17 +42,37 @@ public class DisbursementService {
   @Transactional
   public DisbursementResponse applyCreate(
       DisbursementRequest request, String businessNumber, Actor actor) {
+    Loan loan = findLoanById(request.getLoanId());
+    if (loan.getStatus() != com.loan.loan_system.enums.LoanStatus.APPROVED
+        && loan.getStatus() != com.loan.loan_system.enums.LoanStatus.DISBURSED) {
+      throw new ResponseStatusException(
+          HttpStatus.CONFLICT,
+          "Loan status must be APPROVED (or DISBURSED for additional disbursement) before disbursement");
+    }
+
     Disbursement disbursement = Disbursement.builder()
-        .loan(findLoanById(request.getLoanId()))
+        .loan(loan)
         .disbursementNumber(businessNumber)
         .amount(request.getAmount())
         .bankName(request.getBankName())
         .bankAccountNumber(request.getBankAccountNumber())
         .bankAccountName(request.getBankAccountName())
+        .status(com.loan.loan_system.enums.DisbursementStatus.COMPLETED)
+        .disbursedAt(java.time.Instant.now())
         .createdById(actor.userId())
         .updatedById(actor.userId())
         .build();
-    return toResponse(disbursementRepository.save(disbursement));
+    Disbursement saved = disbursementRepository.save(disbursement);
+
+    // Applying an approved disbursement means the loan is disbursed.
+    if (loan.getStatus() == com.loan.loan_system.enums.LoanStatus.APPROVED) {
+      loan.setStatus(com.loan.loan_system.enums.LoanStatus.DISBURSED);
+      loan.setApprovedById(actor.userId());
+      loan.setUpdatedById(actor.userId());
+      loanRepository.save(loan);
+    }
+
+    return toResponse(saved);
   }
 
   @Transactional

@@ -22,6 +22,7 @@ import com.loan.loan_system.dto.response.ApprovalRequestResponse;
 import com.loan.loan_system.dto.response.CustomerResponse;
 import com.loan.loan_system.enums.ApprovalOperation;
 import com.loan.loan_system.enums.BusinessNumberType;
+import com.loan.loan_system.security.ActorContext;
 import com.loan.loan_system.service.ApprovalService;
 import com.loan.loan_system.service.CustomerService;
 
@@ -34,6 +35,7 @@ import tools.jackson.databind.ObjectMapper;
 public class CustomerController {
   private final CustomerService customerService;
   private final ApprovalService approvalService;
+  private final ActorContext actorContext;
   private final ObjectMapper objectMapper;
 
   @GetMapping("/customers")
@@ -49,7 +51,7 @@ public class CustomerController {
   }
 
   @PostMapping("/customers")
-  public ResponseEntity<ApiResponse<ApprovalRequestResponse>> createCustomer(
+  public ResponseEntity<ApiResponse<?>> createCustomer(
       @RequestBody CustomerRequest customerRequest) {
     if (customerService.isEmailExists(customerRequest.getEmail())) {
       return ResponseEntity.badRequest().body(ApiResponse.failure("Email sudah terdaftar"));
@@ -63,24 +65,33 @@ public class CustomerController {
   }
 
   @PutMapping("/customers/{id}")
-  public ResponseEntity<ApiResponse<ApprovalRequestResponse>> updateCustomer(
+  public ResponseEntity<ApiResponse<?>> updateCustomer(
       @PathVariable UUID id, @RequestBody CustomerRequest customerRequest) {
+    if (isAdmin()) {
+      return ResponseEntity.<ApiResponse<?>>ok(ApiResponse.success(
+          "Customer updated successfully",
+          customerService.applyUpdate(id, customerRequest, actorContext.current())));
+    }
     return proposalResponse(approvalService.submit(new ChangeRequest(
         BusinessNumberType.CUSTOMER, ApprovalOperation.UPDATE, id,
         payload(customerRequest), null, "Pengajuan perubahan data nasabah")));
   }
 
   @DeleteMapping("/customers/{id}")
-  public ResponseEntity<ApiResponse<ApprovalRequestResponse>> deleteCustomer(@PathVariable UUID id) {
+  public ResponseEntity<ApiResponse<?>> deleteCustomer(@PathVariable UUID id) {
     return proposalResponse(approvalService.submit(new ChangeRequest(
         BusinessNumberType.CUSTOMER, ApprovalOperation.DELETE, id,
         Map.of(), null, "Pengajuan hapus nasabah")));
   }
 
-  private ResponseEntity<ApiResponse<ApprovalRequestResponse>> proposalResponse(
+  private ResponseEntity<ApiResponse<?>> proposalResponse(
       ApprovalRequestResponse proposal) {
-    return ResponseEntity.status(HttpStatus.ACCEPTED).body(ApiResponse.success(
+    return ResponseEntity.<ApiResponse<?>>status(HttpStatus.ACCEPTED).body(ApiResponse.success(
         "Proposal dikirim. Menunggu persetujuan finance/admin.", proposal));
+  }
+
+  private boolean isAdmin() {
+    return "admin".equalsIgnoreCase(actorContext.current().role());
   }
 
   @SuppressWarnings("unchecked")

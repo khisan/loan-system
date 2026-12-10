@@ -6,6 +6,8 @@ build/
 !**/src/main/**/build/
 !**/src/test/**/build/
 .env
+.env.example
+application-prod.properties
 
 ### STS ###
 .apt_generated

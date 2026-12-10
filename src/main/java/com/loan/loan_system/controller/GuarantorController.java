@@ -22,6 +22,7 @@ import com.loan.loan_system.dto.response.ApprovalRequestResponse;
 import com.loan.loan_system.dto.response.GuarantorResponse;
 import com.loan.loan_system.enums.ApprovalOperation;
 import com.loan.loan_system.enums.BusinessNumberType;
+import com.loan.loan_system.security.ActorContext;
 import com.loan.loan_system.service.ApprovalService;
 import com.loan.loan_system.service.GuarantorService;
 
@@ -35,6 +36,7 @@ import tools.jackson.databind.ObjectMapper;
 public class GuarantorController {
   private final GuarantorService guarantorService;
   private final ApprovalService approvalService;
+  private final ActorContext actorContext;
   private final ObjectMapper objectMapper;
 
   @GetMapping
@@ -58,7 +60,7 @@ public class GuarantorController {
   }
 
   @PostMapping
-  public ResponseEntity<ApiResponse<ApprovalRequestResponse>> createGuarantor(
+  public ResponseEntity<ApiResponse<?>> createGuarantor(
       @Valid @RequestBody GuarantorRequest request) {
     return proposalResponse(approvalService.submit(new ChangeRequest(
         BusinessNumberType.GUARANTOR, ApprovalOperation.CREATE, null,
@@ -66,24 +68,33 @@ public class GuarantorController {
   }
 
   @PutMapping("/{id}")
-  public ResponseEntity<ApiResponse<ApprovalRequestResponse>> updateGuarantor(
+  public ResponseEntity<ApiResponse<?>> updateGuarantor(
       @PathVariable UUID id, @Valid @RequestBody GuarantorRequest request) {
+    if (isAdmin()) {
+      return ResponseEntity.<ApiResponse<?>>ok(ApiResponse.success(
+          "Guarantor updated successfully",
+          guarantorService.applyUpdate(id, request, actorContext.current())));
+    }
     return proposalResponse(approvalService.submit(new ChangeRequest(
         BusinessNumberType.GUARANTOR, ApprovalOperation.UPDATE, id,
         payload(request), null, "Pengajuan perubahan penjamin")));
   }
 
   @DeleteMapping("/{id}")
-  public ResponseEntity<ApiResponse<ApprovalRequestResponse>> deleteGuarantor(@PathVariable UUID id) {
+  public ResponseEntity<ApiResponse<?>> deleteGuarantor(@PathVariable UUID id) {
     return proposalResponse(approvalService.submit(new ChangeRequest(
         BusinessNumberType.GUARANTOR, ApprovalOperation.DELETE, id,
         Map.of(), null, "Pengajuan hapus penjamin")));
   }
 
-  private ResponseEntity<ApiResponse<ApprovalRequestResponse>> proposalResponse(
+  private ResponseEntity<ApiResponse<?>> proposalResponse(
       ApprovalRequestResponse proposal) {
-    return ResponseEntity.status(HttpStatus.ACCEPTED).body(ApiResponse.success(
+    return ResponseEntity.<ApiResponse<?>>status(HttpStatus.ACCEPTED).body(ApiResponse.success(
         "Proposal dikirim. Menunggu persetujuan finance/admin.", proposal));
+  }
+
+  private boolean isAdmin() {
+    return "admin".equalsIgnoreCase(actorContext.current().role());
   }
 
   @SuppressWarnings("unchecked")

@@ -62,8 +62,12 @@ public class SecurityConfig {
           // Decisions are finance/admin only; submitting a proposal is any authenticated user.
           auth.requestMatchers(HttpMethod.PATCH, "/api/approvals/*/approve", "/api/approvals/*/reject")
               .hasAnyAuthority("admin", "finance");
-          // Finance is read-only on business data: it can only decide proposals.
-          // These rules come after the decision rule so finance keeps approve/reject.
+          // Admin/finance direct loan status override (bypasses approval flow).
+          auth.requestMatchers(HttpMethod.PATCH, "/api/loans/*/status").hasAnyAuthority("admin", "finance");
+          // Allow finance to create disbursement directly from dashboard flow.
+          auth.requestMatchers(HttpMethod.POST, "/api/disbursements").hasAnyAuthority("admin", "finance", "staff");
+          // Finance is read-only on business data except allowed dashboard actions.
+          // These rules come after specific allow-rules so finance keeps allowed actions.
           auth.requestMatchers(HttpMethod.POST, "/api/**")
               .hasAnyAuthority("admin", "staff", "user");
           auth.requestMatchers(HttpMethod.PUT, "/api/**")

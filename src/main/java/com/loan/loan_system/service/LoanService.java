@@ -80,6 +80,7 @@ public class LoanService {
     LoanStatus expectedStatus = switch (newStatus) {
       case APPROVED, REJECTED -> LoanStatus.PENDING;
       case DISBURSED -> LoanStatus.APPROVED;
+      case PAID -> LoanStatus.DISBURSED;
       default -> throw new ResponseStatusException(
           HttpStatus.BAD_REQUEST, "Status " + newStatus + " tidak bisa diubah lewat approval");
     };
@@ -93,6 +94,42 @@ public class LoanService {
     if (newStatus == LoanStatus.APPROVED || newStatus == LoanStatus.DISBURSED) {
       loan.setApprovedById(actor.userId());
     }
+    return toResponse(loanRepository.save(loan));
+  }
+
+  /** Admin-only direct status override (bypasses approval flow). */
+  @Transactional
+  public LoanResponse adminUpdateStatus(UUID id, LoanStatus newStatus, Actor actor) {
+    Loan loan = findLoanById(id);
+    if (newStatus == null) {
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Status wajib diisi");
+    }
+    if (loan.getStatus() == newStatus) {
+      return toResponse(loan);
+    }
+    loan.setStatus(newStatus);
+    loan.setUpdatedById(actor.userId());
+    if (newStatus == LoanStatus.APPROVED || newStatus == LoanStatus.DISBURSED) {
+      loan.setApprovedById(actor.userId());
+    }
+    return toResponse(loanRepository.save(loan));
+  }
+
+  /** Admin-only direct update (bypasses approval flow). May also change status. */
+  @Transactional
+  public LoanResponse adminUpdate(UUID id, LoanRequest request, Actor actor) {
+    Loan loan = findLoanById(id);
+    loan.setCustomer(findCustomerById(request.getCustomerId()));
+    loan.setAmount(request.getAmount());
+    loan.setInterestRate(request.getInterestRate());
+    loan.setTenorMonths(request.getTenorMonths());
+    if (request.getStatus() != null) {
+      loan.setStatus(request.getStatus());
+      if (request.getStatus() == LoanStatus.APPROVED || request.getStatus() == LoanStatus.DISBURSED) {
+        loan.setApprovedById(actor.userId());
+      }
+    }
+    loan.setUpdatedById(actor.userId());
     return toResponse(loanRepository.save(loan));
   }
 
