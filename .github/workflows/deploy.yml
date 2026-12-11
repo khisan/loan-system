@@ -30,6 +30,9 @@ jobs:
       # Gate deploy: unit tests only (security/service/util). LoanSystemApplicationTests
       # (@SpringBootTest contextLoads) needs a real database, so it is excluded here;
       # the Docker image build below still compiles everything (-x test in Dockerfile).
+      - name: Make gradlew executable
+        run: chmod +x ./gradlew
+
       - name: Run unit tests
         run: >-
           ./gradlew --no-daemon test
