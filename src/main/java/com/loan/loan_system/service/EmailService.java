@@ -92,6 +92,25 @@ public class EmailService {
     send(recipient, subject, text, html);
   }
 
+  public void sendPasswordReset(String recipient, String token, long expiryMinutes) {
+    String url = frontendUrl + "/reset-password?token=" + token;
+    String subject = "Reset password LoanHub";
+    String text = String.join("\n",
+        "Kami menerima permintaan reset password untuk akun kamu.",
+        "Buka tautan berikut dalam " + expiryMinutes + " menit:",
+        url,
+        "Abaikan email ini jika kamu tidak memintanya.");
+    String html = dashboardEmail(
+        "Keamanan",
+        "Reset password kamu",
+        "Klik tombol di bawah untuk membuat password baru. Tautan hanya berlaku " + expiryMinutes + " menit dan sekali pakai.",
+        "RESET",
+        List.of(detail("Berlaku", expiryMinutes + " menit")),
+        "Reset Password",
+        url);
+    send(recipient, subject, text, html);
+  }
+
   /**
    * HTML email modeled after the dashboard UI: stone surfaces, blue accent,
    * status chip, detail table and primary button. All styles are inline so

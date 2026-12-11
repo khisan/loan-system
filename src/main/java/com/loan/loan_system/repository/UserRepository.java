@@ -15,6 +15,8 @@ public interface UserRepository extends JpaRepository<User, UUID> {
     /** Email is unique, so one row at most — AuthService and UserService rely on Optional. */
     Optional<User> findByEmail(String email);
 
+    Optional<User> findByEmailIgnoreCase(String email);
+
     boolean existsByEmail(String email);
 
     /** Approver recipients for staged-approval notifications. */
