@@ -2,6 +2,7 @@ package com.loan.loan_system.security;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.UUID;
 
@@ -34,5 +35,18 @@ class JwtUtilTest {
     String token = jwtUtil.generateToken("staff@loan.com", "staff");
 
     assertNull(jwtUtil.extractUserId(token));
+  }
+
+  @Test
+  void rememberMeTokenLastsLongerThanNormalToken() {
+    ReflectionTestUtils.setField(jwtUtil, "rememberExpiration", 604800000L);
+    UUID userId = UUID.randomUUID();
+
+    var normalExp = jwtUtil.extractClaim(jwtUtil.generateToken("a@loan.com", "staff", userId, false))
+        .getExpiration();
+    var rememberExp = jwtUtil.extractClaim(jwtUtil.generateToken("a@loan.com", "staff", userId, true))
+        .getExpiration();
+
+    assertTrue(rememberExp.after(normalExp));
   }
 }

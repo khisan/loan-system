@@ -10,4 +10,6 @@ import lombok.Data;
 public class LoginRequest {
   private String email;
   private String password;
+  /** True from "Ingat saya": issue a longer-lived token (see JwtUtil). */
+  private Boolean rememberMe;
 }

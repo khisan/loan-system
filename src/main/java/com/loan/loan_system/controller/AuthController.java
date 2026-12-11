@@ -28,7 +28,7 @@ public class AuthController {
 
   @PostMapping("/login")
   public ResponseEntity<ApiResponse<String>> login(@RequestBody LoginRequest request) {
-    String token = authService.login(request.getEmail(), request.getPassword());
+    String token = authService.login(request.getEmail(), request.getPassword(), request.getRememberMe());
     if (token != null) {
       return ResponseEntity.ok(ApiResponse.success("Login berhasil", token));
     } else {
